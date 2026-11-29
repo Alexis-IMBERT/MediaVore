@@ -26,6 +26,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:workmanager_android/workmanager_android.dart';
 
 import '../helpers/fake_image_cache.dart';
+import '../helpers/fake_image_http.dart';
 import '../helpers/fake_tmdb.dart';
 
 /// App booted by the running test.
@@ -121,6 +122,8 @@ Future<TestApp> bootTestApp(
     Directory('${dir.path}/images'),
   );
   final links = _mockAppLinks(tester);
+  _simulateKeyboard(tester);
+  _matchFlutterTestHost(tester);
 
   // Safety net when a test skips [disposeTestApp]: no scratch dir leaks.
   addTearDown(() {
@@ -181,6 +184,49 @@ void _fakePlatform(String root) {
   });
 }
 
+/// Under a live clock (integration_test on a device) timers run in real time.
+bool _liveClock(WidgetTester tester) =>
+    tester.binding is LiveTestWidgetsFlutterBinding;
+
+/// Lets the timers left by an unmounted tree fire (image cache cleanup,
+/// auto-dismissed messages) so that none is pending at the end of the test.
+/// On a device time is real and nothing checks pending timers: one frame.
+Future<void> _runOutTimers(WidgetTester tester) => tester.pump(
+  _liveClock(tester) ? Duration.zero : const Duration(minutes: 1),
+);
+
+/// What `flutter test` gives every test and the journeys are written
+/// against: an 800x600 logical screen, text scale 1, en_US, and no network
+/// (images answered locally). On a device the integration_test binding
+/// reports the device's own screen and lets HTTP through.
+void _matchFlutterTestHost(WidgetTester tester) {
+  if (!_liveClock(tester)) return;
+  tester.view
+    ..physicalSize = const Size(2400, 1800)
+    ..devicePixelRatio = 3;
+  tester.platformDispatcher
+    ..textScaleFactorTestValue = 1
+    ..localesTestValue = const [Locale('en', 'US')];
+  final http = HttpOverrides.current;
+  HttpOverrides.global = FakeImageHttpOverrides();
+  addTearDown(() {
+    HttpOverrides.global = http;
+    tester.view.reset();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+}
+
+/// Simulated keyboard, as under `flutter test`: on a device the
+/// integration_test binding leaves text input to the platform, which keeps
+/// its own editing state and can send back a previous text after
+/// [WidgetTester.enterText].
+void _simulateKeyboard(WidgetTester tester) {
+  final input = tester.testTextInput;
+  if (input.isRegistered) return;
+  input.register();
+  addTearDown(input.unregister);
+}
+
 /// Tears down the app booted by [bootTestApp]: unmounts it, flushes the
 /// pending timers, closes and deletes the database, resets the DI. Fails if
 /// a TMDB request was not covered by the fake, unless [verifyTmdb] is false.
@@ -200,7 +246,7 @@ Future<void> disposeTestApp(
   // Unmount, then run out the timers left by the tree (image cache cleanup,
   // auto-dismissed messages).
   await tester.pumpWidget(const SizedBox.shrink());
-  await tester.pump(const Duration(minutes: 1));
+  await _runOutTimers(tester);
   // Reads started before the unmount (e.g. an achievement evaluation) still
   // run on real I/O: closing Isar under them leaves the native store in a
   // state that breaks the next app booted in this process.
@@ -237,7 +283,7 @@ Future<void> restartTestApp(WidgetTester tester) async {
   if (app == null) throw StateError('restartTestApp: no app booted');
   await pumpUntilSettled(tester);
   await tester.pumpWidget(const SizedBox.shrink());
-  await tester.pump(const Duration(minutes: 1));
+  await _runOutTimers(tester);
   // bootstrapServices closes the open database (kept on disk) and resets
   // the DI before registering everything again.
   await tester.runAsync(
