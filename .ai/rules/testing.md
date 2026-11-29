@@ -56,6 +56,13 @@ SharedPreferences, workmanager, app_links) are faked.
   assert traffic with `requestCount`, `countFor(prefix)`, `byKind`. A request no route covers
   fails and fails the test at dispose: extend the routes, never silence them.
 - Cross-screen journeys go in `test/app/journeys/<journey>_test.dart`, one journey per file.
+- `integration_test/app_test.dart` replays every journey on a device (nightly Android emulator,
+  `.github/workflows/nightly.yml`; locally `flutter test integration_test/app_test.dart -d <id>`).
+  A new journey file adds a `group` there. On a device time is real and the harness emulates the
+  `flutter test` host (800x600, en_US, simulated keyboard, no network): don't rely on fake time
+  only (e.g. timers of minutes), and centre a tile before tapping it near the tab bar.
+  `test/fixtures/` is embedded in `integration_test/fixtures.dart`: after changing a fixture run
+  `dart run tool/embed_test_fixtures.dart` (CI checks it).
 - `test/app/smoke/screens_smoke_test.dart` renders every screen in light/dark, FR/EN, at
   320 dp with text x1.3, and fails on any Flutter error (overflow included) or raw ARB key.
   A new screen adds an entry to its `_screens` list.

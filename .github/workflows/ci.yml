@@ -66,8 +66,13 @@ jobs:
       - name: Check unused localization keys
         run: dart run tool/check_unused_l10n.dart
 
+      # integration_test/ replays test/app/ on a device with embedded copies
+      # of test/fixtures/ (nightly.yml).
+      - name: Check embedded test fixtures
+        run: dart run tool/embed_test_fixtures.dart --check
+
       - name: Check format
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
 
       - name: Test
         run: flutter test --coverage
