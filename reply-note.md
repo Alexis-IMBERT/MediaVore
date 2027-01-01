@@ -1,4 +1,4 @@
-Note déplacée à gauche, à la demande d'Alexis (commit suivant 4addabf) : sur une affiche avec bouton watchlist, la note suit maintenant le badge de type, sur la même ligne que le disque du bouton. Sans bouton, elle reste dans le coin haut droit comme avant.
+Note déplacée à gauche, à la demande d'Alexis (e64d658) : sur une affiche avec bouton watchlist, la note suit maintenant le badge de type, sur la même ligne que le disque du bouton. Sans bouton, elle reste dans le coin haut droit comme avant.
 
 ![note à gauche, avant et après](https://raw.githubusercontent.com/Alexis-IMBERT/MediaVore/captures/680-poster-badges/note-a-gauche.png)
 
